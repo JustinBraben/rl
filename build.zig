@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
 
     const run_example = b.addRunArtifact(example.host);
     run_example.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_example.addArgs(args);
+    run_example.addPassthruArgs();
 
     const run_step = b.step("run", "Build and run the hot-reload example");
     run_step.dependOn(&run_example.step);

@@ -33,7 +33,7 @@ pub const AddOptions = struct {
     host_root: std.Build.LazyPath,
     guest_root: std.Build.LazyPath,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.OptimizeMode,
     /// The `rl` module, e.g. `b.dependency("rl", .{...}).module("rl")`.
     rl_module: *std.Build.Module,
     /// Modules imported by BOTH host and guest under the same name (e.g. a

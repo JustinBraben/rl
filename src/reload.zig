@@ -314,7 +314,7 @@ pub fn Reloader(comptime Api: type, comptime cfg: Config) type {
         }
 
         fn freeSlot(self: *Self) usize {
-            var used = [_]bool{false} ** slot_count;
+            var used: [slot_count]bool = @splat(false);
             if (self.current) |m| used[m.slot] = true;
             for (self.history[0..self.history_len]) |m| used[m.slot] = true;
             for (used, 0..) |u, i| if (!u) return i;
@@ -348,11 +348,12 @@ pub fn Reloader(comptime Api: type, comptime cfg: Config) type {
             var m: Module = undefined;
             m.dynlib = dl.*;
             m.slot = 0;
-            inline for (@typeInfo(Module).@"struct".fields) |field| {
-                if (comptime std.mem.eql(u8, field.name, "dynlib")) continue;
-                if (comptime std.mem.eql(u8, field.name, "slot")) continue;
-                const sym = comptime std.fmt.comptimePrint("{s}{s}", .{ symbol_prefix, field.name });
-                @field(m, field.name) = m.dynlib.lookup(field.type, sym) orelse {
+            const info = @typeInfo(Module).@"struct";
+            inline for (info.field_names, info.field_types) |name, FieldType| {
+                if (comptime std.mem.eql(u8, name, "dynlib")) continue;
+                if (comptime std.mem.eql(u8, name, "slot")) continue;
+                const sym = comptime std.fmt.comptimePrint("{s}{s}", .{ symbol_prefix, name });
+                @field(m, name) = m.dynlib.lookup(FieldType, sym) orelse {
                     log.warn("guest symbol not found: '{s}'", .{sym});
                     return error.SymbolNotFound;
                 };
@@ -363,16 +364,16 @@ pub fn Reloader(comptime Api: type, comptime cfg: Config) type {
 }
 
 fn ApiModule(comptime Api: type) type {
-    const api_decls = @typeInfo(Api).@"struct".decls;
+    const api_decls = @typeInfo(Api).@"struct".decl_names;
 
     comptime var count: usize = 2; // "dynlib" + "slot"
-    inline for (api_decls) |d| {
-        if (!std.mem.eql(u8, d.name, "symbol_prefix")) count += 1;
+    inline for (api_decls) |name| {
+        if (!std.mem.eql(u8, name, "symbol_prefix")) count += 1;
     }
 
     var names: [count][]const u8 = undefined;
     var types: [count]type = undefined;
-    var attrs: [count]std.builtin.Type.StructField.Attributes = undefined;
+    var attrs: [count]std.lang.Type.Struct.FieldAttributes = undefined;
 
     names[0] = "dynlib";
     types[0] = DynLib;
@@ -382,10 +383,10 @@ fn ApiModule(comptime Api: type) type {
     attrs[1] = .{};
 
     var n: usize = 2;
-    inline for (api_decls) |d| {
-        if (std.mem.eql(u8, d.name, "symbol_prefix")) continue;
-        names[n] = d.name;
-        types[n] = *const @field(Api, d.name);
+    inline for (api_decls) |name| {
+        if (std.mem.eql(u8, name, "symbol_prefix")) continue;
+        names[n] = name;
+        types[n] = *const @field(Api, name);
         attrs[n] = .{};
         n += 1;
     }
@@ -421,8 +422,8 @@ const TestApi = struct {
 
 test "Module has one field per Api decl plus the handle and slot" {
     const M = Reloader(TestApi, .{}).Module;
-    const fields = @typeInfo(M).@"struct".fields;
-    try testing.expectEqual(@as(usize, 4), fields.len); // dynlib + slot + state_size + step
+    const field_names = @typeInfo(M).@"struct".field_names;
+    try testing.expectEqual(@as(usize, 4), field_names.len); // dynlib + slot + state_size + step
     try testing.expect(@hasField(M, "dynlib"));
     try testing.expect(@hasField(M, "slot"));
     try testing.expect(@hasField(M, "state_size"));
